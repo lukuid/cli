@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "lukuid-cli"
-version = "1.0.20"
+version = "1.0.22"
 dependencies = [
  "anyhow",
  "clap",
@@ -1457,7 +1457,8 @@ dependencies = [
 
 [[package]]
 name = "lukuid-sdk"
-version = "1.0.21"
+version = "1.0.22"
+source = "git+https://github.com/lukuid/sdk.git?rev=0d963c37bc4d844c875dcdb870a749a1fee8942e#0d963c37bc4d844c875dcdb870a749a1fee8942e"
 dependencies = [
  "async-trait",
  "base64",
