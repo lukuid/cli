@@ -78,7 +78,7 @@ The LukuID CLI provides four core commands:
 
 | Command | Purpose | Common Options |
 | :--- | :--- | :--- |
-| **`verify`** | Run full cryptographic audit pipeline | `--json`, `--allow-untrusted-roots`, `--require-continuity` |
+| **`verify`** | Run full cryptographic audit pipeline | `--json`, `--trust-profile`, `--allow-untrusted-roots`, `--require-continuity` |
 | **`info`** | Print high-level overview of the archive | `--json` |
 | **`open`** | Open interactive terminal browser (TUI) | _None_ |
 | **`browse`** | Inspect JSON layout of specific blocks/records | `--block <idx>`, `--record <idx>`, `--show-payload` |
@@ -86,8 +86,11 @@ The LukuID CLI provides four core commands:
 ### Advanced Verification Options
 To skip certificate temporal constraints (for testing old fixtures) or to trust custom external root certificates:
 ```bash
-# Verify using development certificates
-LUKUID_TRUST_PROFILE=dev lukuid-cli verify evidence.luku
+# Verify evidence from a test-PKI device (prod is the default; also: dev)
+lukuid-cli verify evidence.luku --trust-profile test
+
+# Equivalent via environment variable (the --trust-profile flag takes precedence)
+LUKUID_TRUST_PROFILE=test lukuid-cli verify evidence.luku
 
 # Add a trusted root certificate fingerprint manually
 lukuid-cli verify evidence.luku --trusted-external-fingerprint <SHA256_FINGERPRINT>

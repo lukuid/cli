@@ -11,6 +11,7 @@ pub fn run_verify(
     skip_certificate_temporal_checks: bool,
     require_continuity: bool,
     trusted_external_fingerprints: Vec<String>,
+    trust_profile: Option<String>,
     json_mode: bool,
     run_test: bool,
 ) -> Result<i32> {
@@ -24,13 +25,16 @@ pub fn run_verify(
     }
 
     let luku = LukuFile::open(path).map_err(|e| anyhow!("{e}"))?;
-    let options = LukuVerifyOptions {
+    let mut options = LukuVerifyOptions {
         allow_untrusted_roots,
         skip_certificate_temporal_checks,
         require_continuity,
         trusted_external_fingerprints,
         ..Default::default()
     };
+    if let Some(profile) = trust_profile {
+        options.trust_profile = profile;
+    }
     let issues = luku.verify(options.clone());
     let mut output = verification_output(&luku, path, &issues, &options.trust_profile);
     

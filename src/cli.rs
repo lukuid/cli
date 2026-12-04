@@ -44,6 +44,10 @@ pub enum Commands {
         /// Trusted root fingerprints for external identity verification.
         #[arg(long)]
         trusted_external_fingerprint: Vec<String>,
+        /// LukuID PKI trust profile the device chains must belong to. Overrides the
+        /// LUKUID_TRUST_PROFILE environment variable; defaults to prod.
+        #[arg(long, value_parser = ["prod", "test", "dev"])]
+        trust_profile: Option<String>,
         /// Emit machine-readable JSON.
         #[arg(long)]
         json: bool,
@@ -88,4 +92,39 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed_trust_profile(args: &[&str]) -> Result<Option<String>, clap::Error> {
+        match Cli::try_parse_from(args)?.command {
+            Commands::Verify { trust_profile, .. } => Ok(trust_profile),
+            other => panic!("expected verify, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn verify_accepts_known_trust_profiles() {
+        for profile in ["prod", "test", "dev"] {
+            let parsed = parsed_trust_profile(&["lukuid-cli", "verify", "--trust-profile", profile, "a.luku"])
+                .expect("known profile parses");
+            assert_eq!(parsed.as_deref(), Some(profile));
+        }
+    }
+
+    #[test]
+    fn verify_trust_profile_is_optional() {
+        let parsed = parsed_trust_profile(&["lukuid-cli", "verify", "a.luku"]).expect("parses");
+        assert_eq!(parsed, None);
+    }
+
+    #[test]
+    fn verify_rejects_unknown_trust_profile() {
+        // The SDK maps any unrecognised profile to production; reject typos up front.
+        for profile in ["production", "staging", "TEST", ""] {
+            assert!(parsed_trust_profile(&["lukuid-cli", "verify", "--trust-profile", profile, "a.luku"]).is_err());
+        }
+    }
 }
