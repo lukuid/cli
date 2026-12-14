@@ -110,12 +110,21 @@ fn verification_output(luku: &LukuFile, path: &Path, issues: &[VerificationIssue
                 } else { None }
             })))
     };
+    // Algorithm labels come from the archive itself (dotluku "Signature Algorithms").
+    let self_seal_algs = self_seal_algorithms(luku);
+    let exporter_alg = luku.manifest.extra.get("exporter_alg").and_then(Value::as_str).map(str::to_string);
+    let record_algs = record_algorithms(luku);
+    text.push_str(&format!(
+        "Signature algorithms: exporter {} | records {}\n",
+        exporter_alg.as_deref().unwrap_or("not declared"),
+        if record_algs.is_empty() { "none".to_string() } else { record_algs.join(", ") }
+    ));
     text.push_str("Archive seals:\n");
-    text.push_str(if self_seal_verified {
-        "  ✓ Post-quantum self seal (ML-DSA-65)\n"
+    if self_seal_verified {
+        text.push_str(&format!("  ✓ Post-quantum self seal ({})\n", self_seal_algs.join(", ")));
     } else {
-        "  ✗ Post-quantum self seal not verified\n"
-    });
+        text.push_str("  ✗ Post-quantum self seal not verified\n");
+    }
     if let Some(level) = android_hardware_level {
         text.push_str(&format!("  ✓ Android hardware seal ({level})\n"));
     }
@@ -142,6 +151,11 @@ fn verification_output(luku: &LukuFile, path: &Path, issues: &[VerificationIssue
         "status": status,
         "counts": counts,
         "issues": issues,
+        "algorithms": {
+            "exporter": exporter_alg,
+            "records": record_algs,
+            "self_seals": self_seal_algs,
+        },
         "seals": {
             "self_seal_verified": self_seal_verified,
             "android_hardware_level": android_hardware_level,
@@ -149,6 +163,34 @@ fn verification_output(luku: &LukuFile, path: &Path, issues: &[VerificationIssue
         },
         "text": text,
     })
+}
+
+/// Distinct `alg` values of the self seals in seals.json, in order of appearance.
+fn self_seal_algorithms(luku: &LukuFile) -> Vec<String> {
+    let mut algs = Vec::new();
+    let root = luku.seals_raw.as_deref().and_then(|raw| serde_json::from_str::<Value>(raw).ok());
+    for seal in root.as_ref().and_then(|root| root["seals"].as_array()).into_iter().flatten() {
+        if seal["type"] == "self" {
+            let alg = seal["alg"].as_str().unwrap_or("unknown").to_string();
+            if !algs.contains(&alg) {
+                algs.push(alg);
+            }
+        }
+    }
+    algs
+}
+
+/// Distinct record `alg` values across all blocks, in order of appearance.
+fn record_algorithms(luku: &LukuFile) -> Vec<String> {
+    let mut algs = Vec::new();
+    for record in luku.blocks.iter().flat_map(|block| block.batch.iter()) {
+        if let Some(alg) = record.get("alg").and_then(Value::as_str) {
+            if !algs.iter().any(|known: &String| known == alg) {
+                algs.push(alg.to_string());
+            }
+        }
+    }
+    algs
 }
 
 fn criticality_label(level: &Criticality) -> &'static str {
@@ -189,5 +231,22 @@ mod tests {
         assert!(text.contains("Verification status: invalid (critical=1 warning=1 info=0)"));
         assert!(text.contains("[critical] ATTACHMENT_CORRUPT: Attachment hash mismatch"));
         assert!(text.contains("[warning] ATTESTATION_CHAIN_MISSING: Missing DAC chain"));
+    }
+
+    #[test]
+    fn seal_and_algorithm_labels_come_from_the_archive() {
+        let mut luku = sample_luku_file();
+        luku.manifest.extra.insert("exporter_alg".to_string(), json!("ML-DSA-87"));
+        luku.seals_raw = Some(json!({ "version": 1, "seals": [
+            { "type": "self", "alg": "ML-DSA-87" },
+            { "type": "self", "alg": "ML-DSA-65" },
+            { "type": "platform", "platform": "android", "alg": "ES256" }
+        ] }).to_string());
+        let output = verification_output(&luku, Path::new("fixtures/demo.luku"), &[], "prod");
+        let text = output["text"].as_str().expect("text output");
+        assert!(text.contains("✓ Post-quantum self seal (ML-DSA-87, ML-DSA-65)"), "{text}");
+        assert!(text.contains("Signature algorithms: exporter ML-DSA-87"), "{text}");
+        assert_eq!(output["algorithms"]["exporter"], json!("ML-DSA-87"));
+        assert_eq!(output["algorithms"]["self_seals"], json!(["ML-DSA-87", "ML-DSA-65"]));
     }
 }
