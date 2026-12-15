@@ -1458,7 +1458,7 @@ dependencies = [
 [[package]]
 name = "lukuid-sdk"
 version = "1.0.22"
-source = "git+https://github.com/lukuid/sdk.git?rev=d097d7a76598a2dbccc24dc7f34e96a533bdbb27#d097d7a76598a2dbccc24dc7f34e96a533bdbb27"
+source = "git+https://github.com/lukuid/sdk.git?rev=8876829d8c44d68e755151ea093c1458bc0783aa#8876829d8c44d68e755151ea093c1458bc0783aa"
 dependencies = [
  "async-trait",
  "base64",
